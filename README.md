@@ -66,7 +66,3 @@ go test -v -count=1 ./...
 ```
 
 The [concurrency test](internal/queue/concurrency_test.go) starts 50 goroutines against an empty room. With distinct keys, six two-person parties sit and 44 wait. With one shared key, exactly one visit is created. The [checkout test](internal/api/checkout_test.go) sends two competing HTTP requests and checks for one successful checkout and one conflict.
-
-## Inspiration
-
-The walk-in scheduling problem comes from [daniOrtiz11/table-booking](https://github.com/daniOrtiz11/table-booking). DineQueue implements its own API, schema, dashboard and tests.
