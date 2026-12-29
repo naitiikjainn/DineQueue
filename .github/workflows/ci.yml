@@ -1,0 +1,49 @@
+name: DineQueue CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check formatting and vet
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go vet ./...
+      - name: Run unit and PostgreSQL tests with race detection
+        run: go test -race -count=1 -cover -v ./...
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 90
+      - name: Seat a party through the running API
+        run: |
+          curl -fsS http://localhost:8080/healthz
+          curl -fsS -H 'Content-Type: application/json' -d '{"name":"Demo","size":3}' \
+            http://localhost:8080/api/parties | jq -e '.status == "seated" and .table_id == 3'
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
