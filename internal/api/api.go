@@ -21,6 +21,7 @@ type handler struct{ store *queue.Store }
 func New(store *queue.Store) http.Handler {
 	h := handler{store}
 	mux := http.NewServeMux()
+	mux.Handle("GET /", dashboard())
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /api/board", h.board)
 	mux.HandleFunc("POST /api/parties", h.arrive)

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DineQueue · Host desk</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+    <script defer src="/host.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <svg viewBox="0 0 44 44" aria-hidden="true">
+            <circle cx="22" cy="22" r="21" />
+            <path
+              d="M9 24h26M12 21a10 10 0 0 1 20 0M21 8h2m-1 0v3m-8 17h16"
+            /></svg
+          >DineQueue
+        </div>
+        <span class="live" id="live" role="status">Connecting</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="title">
+        <h1>Host desk</h1>
+        <span id="date"></span>
+      </div>
+      <div class="layout">
+        <section class="floor">
+          <div class="heading">
+            <h2>Dining room</h2>
+            <span id="summary"></span>
+          </div>
+          <div id="tables" class="tables" aria-live="off"></div>
+          <div class="legend"><span>Available</span><span>Occupied</span></div>
+        </section>
+        <aside>
+          <section class="checkin">
+            <h2>New walk-in</h2>
+            <form id="arrival">
+              <label for="name">Guest name</label>
+              <input
+                id="name"
+                name="name"
+                required
+                maxlength="60"
+                autocomplete="off"
+                pattern=".*\S.*"
+                placeholder="Enter a name"
+              />
+              <div class="size">
+                <label for="size">Party size</label>
+                <div class="stepper">
+                  <button type="button" id="minus" aria-label="One fewer guest">
+                    −
+                  </button>
+                  <input
+                    id="size"
+                    type="number"
+                    name="size"
+                    required
+                    min="1"
+                    max="8"
+                    value="2"
+                    aria-label="Party size"
+                  />
+                  <button type="button" id="plus" aria-label="One more guest">
+                    +
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="primary" disabled>
+                Add party <span aria-hidden="true">→</span>
+              </button>
+            </form>
+          </section>
+          <section class="queue">
+            <div class="heading">
+              <h2>Waitlist</h2>
+              <span id="count">0</span>
+            </div>
+            <ol id="waiting"></ol>
+            <p id="empty">No parties waiting</p>
+          </section>
+        </aside>
+      </div>
+      <p id="message" role="status" hidden></p>
+    </main>
+    <dialog id="confirm">
+      <form method="dialog">
+        <h2 id="question"></h2>
+        <p id="detail"></p>
+        <div>
+          <button value="no">Go back</button
+          ><button class="primary" value="yes" id="yes">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
