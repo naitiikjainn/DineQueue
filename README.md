@@ -2,6 +2,10 @@
 
 [![DineQueue CI](https://github.com/naitiikjainn/DineQueue/actions/workflows/ci.yml/badge.svg)](https://github.com/naitiikjainn/DineQueue/actions/workflows/ci.yml)
 
+**[Open the live demo](https://dinequeue-production.up.railway.app/)** · [API guide](docs/api.md)
+
+Select **Try demo**, then check out Diya at table 3. Aditya moves to the table while Sana keeps her place for a larger one. Each browser gets a private room for 30 minutes. Use fictional names.
+
 DineQueue helps a restaurant host seat walk-ins, track the waitlist and release tables. A Go server runs the REST API and serves a browser dashboard. PostgreSQL keeps the queue consistent when multiple hosts work at once.
 
 ![DineQueue host desk showing five occupied tables, one available table and two waiting parties](docs/host-desk.png)
@@ -20,7 +24,7 @@ Open [the host desk](http://127.0.0.1:8080). The six tables have 2, 2, 4, 4, 6 a
 
 ## Try a checkout
 
-On an empty floor, run `./scripts/demo.ps1` in PowerShell or add the parties in the screenshot in this order — Aarav (2), Diya (3), Ishaan (4), Neha (5), Kabir (7), Sana (6), Aditya (4).
+On the live site, click **Try demo**. For an empty local floor, run `./scripts/demo.ps1` in PowerShell or add the parties in the screenshot in this order — Aarav (2), Diya (3), Ishaan (4), Neha (5), Kabir (7), Sana (6), Aditya (4).
 
 1. Sana and Aditya are waiting. The only free table seats two.
 2. Check out Diya at table 3. Aditya moves there because four seats are available. Sana keeps her position.
@@ -35,7 +39,15 @@ For requests, responses and error cases, see the [HTTP API guide](docs/api.md).
 - **Concurrency.** Writers lock one PostgreSQL room row with `SELECT … FOR UPDATE` before reading availability. A partial unique index prevents two seated parties from claiming the same table. The board uses a repeatable-read snapshot so a promoted party cannot appear in both lists.
 - **Retries.** The dashboard sends a unique request key per check-in. Repeating a request with that key returns the existing visit.
 
-The single room lock keeps the code easy to follow but limits write throughput. This project handles one restaurant, one party per table and walk-ins only. It has no authentication or automatic data retention policy. Keep it local and use sample names.
+Each room processes one seating change at a time. Different rooms can operate concurrently. DineQueue handles walk-ins only, with one party per table.
+
+## Public demo and local mode
+
+The [Railway deployment](https://dinequeue-production.up.railway.app/) uses a Go container and a private PostgreSQL connection. Railway supplies `PORT` and `DATABASE_URL`. The deployment checks `/healthz` before routing traffic. The app can sleep between visits, so the first request may take longer.
+
+- **Demo mode** uses a random HttpOnly session cookie with a 30-minute lifetime. PostgreSQL stores its digest. API requests trigger expired-room cleanup at most once per minute. Selecting **Clear room** deletes just that room’s visits.
+- **Request limits** allow 90 calls per session per minute and 600 total per app instance. Requests without a cookie share a first-visit limit. A rate-limited response includes `Retry-After`.
+- **Local mode** shares a persistent room by default. Set `DEMO_MODE=true` before running the binary to try isolated rooms locally. Railway always enables isolation and secure cookies. The demo has no staff accounts. Use sample data only.
 
 ## Read the code
 
@@ -46,6 +58,7 @@ The single room lock keeps the code easy to follow but limits write throughput. 
 | [arrival.go](internal/queue/arrival.go) | Best-fit selection and duplicate requests |
 | [departure.go](internal/queue/departure.go) | Cancellation, checkout and promotion |
 | [store.go](internal/queue/store.go) and [schema.sql](internal/queue/schema.sql) | Transaction boundaries, constraints and indexes |
+| [demo.go](internal/api/demo.go) and [room lifecycle](internal/queue/demo.go) | Request limits, expiry and sample bookings |
 | [board.go](internal/queue/board.go) and [web](internal/api/web) | Floor snapshot and embedded dashboard |
 
 ## Develop and test

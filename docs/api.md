@@ -1,6 +1,19 @@
 # DineQueue HTTP API
 
-Use `http://127.0.0.1:8080` with the default configuration. The root page serves the host desk. The API uses JSON and has no login. Run it on a trusted local machine.
+Use `http://127.0.0.1:8080` with the default configuration. The root page serves the host desk. The API uses JSON. The default local server has a shared room without authentication. Bind it only to a trusted local interface.
+
+## Public demo
+
+The [public host desk](https://dinequeue-production.up.railway.app/) assigns a private room on the first API request. Keep the response cookie for subsequent requests, including retries. A different cookie receives an independent waitlist and table assignments. Do not share cookies or use real personal information.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| POST | `/api/demo/sample` | Replace your room’s visits with seven samples and return the board |
+| POST | `/api/demo/reset` | Clear your room’s visits and return the board |
+
+Both endpoints are available only in demo mode. The `X-Demo-Expires` header gives the fixed session deadline in UTC. Expired sessions get an empty room on their next API request. The app purges expired records during later traffic. For a local demo, set `DEMO_MODE=true` before starting the server.
+
+## Core endpoints
 
 | Method | Path | Result |
 | --- | --- | --- |
@@ -53,6 +66,7 @@ Send one JSON object up to 4 KiB with a nonblank name (up to 60 characters after
 | 409 | Invalid status transition or reused key with different input |
 | 415 | Missing or incorrect JSON content type on check-in |
 | 422 | Invalid name, key or party size |
+| 429 | Demo request budget exhausted. Wait for the seconds in `Retry-After` before retrying |
 | 500 / 504 | Internal error or request timeout |
 
 Example error body for an invalid checkout
