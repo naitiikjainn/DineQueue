@@ -60,7 +60,7 @@ func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
 func (s *Store) change(ctx context.Context, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var room int
-		if err := tx.QueryRow(ctx, "SELECT id FROM rooms WHERE id=$1 FOR UPDATE", s.room).Scan(&room); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT id FROM rooms WHERE id=$1 AND (expires_at IS NULL OR expires_at>now()) FOR UPDATE", s.room).Scan(&room); err != nil {
 			return err
 		}
 		return fn(tx)

@@ -2,6 +2,11 @@
 CREATE TABLE IF NOT EXISTS rooms (
     id integer PRIMARY KEY
 );
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS token_hash bytea;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+CREATE SEQUENCE IF NOT EXISTS demo_ids START WITH 2;
+CREATE UNIQUE INDEX IF NOT EXISTS session_token ON rooms(token_hash);
+CREATE INDEX IF NOT EXISTS room_expiry ON rooms(expires_at);
 INSERT INTO rooms (id) VALUES (1) ON CONFLICT DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS dining_tables (

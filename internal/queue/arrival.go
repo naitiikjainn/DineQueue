@@ -45,31 +45,8 @@ func (s *Store) Arrive(ctx context.Context, a Arrival, key string) (Party, bool,
 			}
 		}
 
-		var fits bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM dining_tables WHERE seats >= $1)", a.Size).Scan(&fits); err != nil {
-			return err
-		}
-		if !fits {
-			return ErrTooLarge
-		}
-
-		// A suitable free table can never have a waiting candidate:
-		// departures promote the earliest fitting party in the same transaction.
-		var table *int
-		err := tx.QueryRow(ctx, `SELECT t.id FROM dining_tables t
-            WHERE t.seats >= $1 AND NOT EXISTS (
-                SELECT FROM parties WHERE room_id=$2 AND status='seated' AND table_id=t.id
-            ) ORDER BY t.seats, t.id LIMIT 1`, a.Size, s.room).Scan(&table)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-
-		party, err = scanParty(tx.QueryRow(ctx, `INSERT INTO parties
-            (name,size,request_key,table_id,status,seated_at,room_id)
-            VALUES ($1,$2,NULLIF($3,''),$4,
-                CASE WHEN $4::integer IS NULL THEN 'waiting' ELSE 'seated' END,
-                CASE WHEN $4::integer IS NOT NULL THEN clock_timestamp() END,$5)
-            RETURNING `+fields, a.Name, a.Size, key, table, s.room))
+		var err error
+		party, err = s.insert(ctx, tx, a, key)
 		created = err == nil
 		return err
 	})
@@ -77,4 +54,32 @@ func (s *Store) Arrive(ctx context.Context, a Arrival, key string) (Party, bool,
 		return Party{}, false, err
 	}
 	return party, created, nil
+}
+
+func (s *Store) insert(ctx context.Context, tx pgx.Tx, a Arrival, key string) (Party, error) {
+	var fits bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM dining_tables WHERE seats >= $1)", a.Size).Scan(&fits); err != nil {
+		return Party{}, err
+	}
+	if !fits {
+		return Party{}, ErrTooLarge
+	}
+
+	// A suitable free table can never have a waiting candidate:
+	// departures promote the earliest fitting party in the same transaction.
+	var table *int
+	err := tx.QueryRow(ctx, `SELECT t.id FROM dining_tables t
+            WHERE t.seats >= $1 AND NOT EXISTS (
+                SELECT FROM parties WHERE room_id=$2 AND status='seated' AND table_id=t.id
+            ) ORDER BY t.seats, t.id LIMIT 1`, a.Size, s.room).Scan(&table)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Party{}, err
+	}
+
+	return scanParty(tx.QueryRow(ctx, `INSERT INTO parties
+            (name,size,request_key,table_id,status,seated_at,room_id)
+            VALUES ($1,$2,NULLIF($3,''),$4,
+                CASE WHEN $4::integer IS NULL THEN 'waiting' ELSE 'seated' END,
+                CASE WHEN $4::integer IS NOT NULL THEN clock_timestamp() END,$5)
+            RETURNING `+fields, a.Name, a.Size, key, table, s.room))
 }
