@@ -19,9 +19,17 @@ import (
 type handler struct{ store *queue.Store }
 
 func New(store *queue.Store) http.Handler {
+	return routes(store, false)
+}
+
+func routes(store *queue.Store, demo bool) http.Handler {
 	h := handler{store}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", dashboard())
+	if demo {
+		mux.HandleFunc("POST /api/demo/sample", h.reset)
+		mux.HandleFunc("POST /api/demo/reset", h.reset)
+	}
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /api/board", h.board)
 	mux.HandleFunc("POST /api/parties", h.arrive)
@@ -74,7 +82,7 @@ func (h handler) health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handler) board(w http.ResponseWriter, r *http.Request) {
-	b, err := h.store.Board(r.Context())
+	b, err := h.room(r).Board(r.Context())
 	if err != nil {
 		fail(w, err)
 		return
@@ -95,7 +103,7 @@ func (h handler) arrive(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "expected one JSON object with name and size (max 4 KiB)")
 		return
 	}
-	p, created, err := h.store.Arrive(r.Context(), a, r.Header.Get("Idempotency-Key"))
+	p, created, err := h.room(r).Arrive(r.Context(), a, r.Header.Get("Idempotency-Key"))
 	if err != nil {
 		fail(w, err)
 		return
@@ -122,7 +130,7 @@ func (h handler) get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := h.store.Get(r.Context(), id)
+	p, err := h.room(r).Get(r.Context(), id)
 	if err != nil {
 		fail(w, err)
 		return
@@ -139,7 +147,7 @@ func (h handler) close(w http.ResponseWriter, r *http.Request) {
 	if r.Pattern == "POST /api/parties/{id}/cancel" {
 		action = "cancel"
 	}
-	d, err := h.store.Close(r.Context(), id, action)
+	d, err := h.room(r).Close(r.Context(), id, action)
 	if err != nil {
 		fail(w, err)
 		return

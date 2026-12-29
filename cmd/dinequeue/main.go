@@ -27,6 +27,9 @@ func run() error {
 		return errors.New("set DATABASE_URL to a PostgreSQL connection string")
 	}
 	addr := os.Getenv("ADDR")
+	if port := os.Getenv("PORT"); port != "" {
+		addr = ":" + port
+	}
 	if addr == "" {
 		addr = "127.0.0.1:8080"
 	}
@@ -34,7 +37,18 @@ func run() error {
 	defer stop()
 	initCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	db, err := pgxpool.New(initCtx, url)
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return errors.New("invalid DATABASE_URL")
+	}
+	cloud := os.Getenv("RAILWAY_ENVIRONMENT_ID") != ""
+	demo := cloud || os.Getenv("DEMO_MODE") == "true"
+	if demo {
+		cfg.MaxConns = 6
+		cfg.MaxConnIdleTime = 60 * time.Second
+		cfg.HealthCheckPeriod = 30 * time.Second
+	}
+	db, err := pgxpool.NewWithConfig(initCtx, cfg)
 	if err != nil {
 		return err
 	}
@@ -43,8 +57,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	handler := api.New(store)
+	if demo {
+		handler = api.NewDemo(store, cloud)
+	}
 	srv := &http.Server{
-		Addr: addr, Handler: api.New(store),
+		Addr: addr, Handler: handler,
 		ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second,
 		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second,
 	}
