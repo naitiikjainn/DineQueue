@@ -25,9 +25,18 @@ function notify(text, error = false) {
 
 async function api(path, options = {}) {
   const response = await fetch("/api/" + path, {
-    signal: AbortSignal.timeout(9000),
+    signal: AbortSignal.timeout(20000),
     ...options,
   });
+  const expires = response.headers.get("X-Demo-Expires");
+  if (expires) {
+    $("demo").hidden = false;
+    const deadline = new Date(expires).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    $("expiry").textContent = "Resets at " + deadline;
+  }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Request failed");
   return data;
@@ -116,6 +125,15 @@ function tableCard(table) {
 function render(board) {
   const { tables, waiting } = board;
   const free = tables.filter((t) => !t.party).length;
+  const empty = free === tables.length && !waiting.length;
+  $("reset").disabled = empty;
+  $("sample").textContent = empty ? "Try demo" : "Reload demo";
+  $("hint").textContent = empty
+    ? "Load seven sample parties or check in a walk-in with a fictional name."
+    : waiting.some((p) => p.name === "Aditya") &&
+        tables.some((t) => t.party?.name === "Diya")
+      ? "Check out Diya at table 3. Watch Aditya move ahead while Sana waits for six seats."
+      : "Only this browser can see your room. Use fictional names.";
   $("summary").textContent = free + " of " + tables.length + " available";
   $("tables").replaceChildren(...tables.map(tableCard));
   $("size").max = Math.max(...tables.map((t) => t.seats));
@@ -172,6 +190,30 @@ async function mutate(fn) {
     await refresh();
   }
 }
+
+function demoAction(sample) {
+  if (busy) return;
+  const go = () =>
+    mutate(async () => {
+      await api(sample ? "demo/sample" : "demo/reset", { method: "POST" });
+      retry = null;
+      form.reset();
+      notify(sample ? "Five seated, two waiting" : "Your room is empty");
+    });
+  if ($("reset").disabled) return go();
+  const dialog = $("confirm");
+  $("question").textContent = sample ? "Reload the demo?" : "Clear your room?";
+  $("detail").textContent =
+    "This removes all visits from your private room, including the waitlist.";
+  $("yes").textContent = sample ? "Reload demo" : "Clear room";
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    if (dialog.returnValue === "yes") go();
+  };
+  dialog.showModal();
+}
+$("sample").onclick = () => demoAction(true);
+$("reset").onclick = () => demoAction(false);
 
 $("minus").onclick = () => $("size").stepDown();
 $("plus").onclick = () => $("size").stepUp();

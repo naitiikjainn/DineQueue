@@ -480,3 +480,46 @@ dialog::backdrop {
     flex-wrap: wrap;
   }
 }
+
+.demo:not([hidden]) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: #fff5de;
+  border-color: #ead8ae;
+  padding: 17px 24px;
+  margin-bottom: 20px;
+}
+.demo p {
+  margin: 4px 0 0;
+  color: #425d52;
+}
+.demo .controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.demo button {
+  padding: 10px 16px;
+}
+.demo button:disabled {
+  cursor: default;
+}
+#expiry {
+  margin-left: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 740px) {
+  .demo:not([hidden]) {
+    padding: 16px;
+  }
+  .controls {
+    width: 100%;
+  }
+  .controls button {
+    flex: 1;
+  }
+}
