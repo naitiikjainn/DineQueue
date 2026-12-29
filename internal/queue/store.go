@@ -33,7 +33,10 @@ type Party struct {
 	ClosedAt  *time.Time `json:"closed_at,omitempty"`
 }
 
-type Store struct{ db *pgxpool.Pool }
+type Store struct {
+	db   *pgxpool.Pool
+	room int
+}
 
 func New(ctx context.Context, db *pgxpool.Pool) (*Store, error) {
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
@@ -47,7 +50,7 @@ func New(ctx context.Context, db *pgxpool.Pool) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db}, nil
+	return &Store{db: db, room: 1}, nil
 }
 
 func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
@@ -57,7 +60,7 @@ func (s *Store) Ping(ctx context.Context) error { return s.db.Ping(ctx) }
 func (s *Store) change(ctx context.Context, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var room int
-		if err := tx.QueryRow(ctx, "SELECT id FROM rooms WHERE id=1 FOR UPDATE").Scan(&room); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT id FROM rooms WHERE id=$1 FOR UPDATE", s.room).Scan(&room); err != nil {
 			return err
 		}
 		return fn(tx)
@@ -76,5 +79,5 @@ func scanParty(row pgx.Row) (Party, error) {
 }
 
 func (s *Store) Get(ctx context.Context, id int64) (Party, error) {
-	return scanParty(s.db.QueryRow(ctx, "SELECT "+fields+" FROM parties WHERE id=$1", id))
+	return scanParty(s.db.QueryRow(ctx, "SELECT "+fields+" FROM parties WHERE id=$1 AND room_id=$2", id, s.room))
 }

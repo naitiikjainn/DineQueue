@@ -17,7 +17,7 @@ type Departure struct {
 func (s *Store) Close(ctx context.Context, id int64, action string) (Departure, error) {
 	var out Departure
 	err := s.change(ctx, func(tx pgx.Tx) error {
-		p, err := scanParty(tx.QueryRow(ctx, "SELECT "+fields+" FROM parties WHERE id=$1", id))
+		p, err := scanParty(tx.QueryRow(ctx, "SELECT "+fields+" FROM parties WHERE id=$1 AND room_id=$2", id, s.room))
 		if err != nil {
 			return err
 		}
@@ -33,7 +33,7 @@ func (s *Store) Close(ctx context.Context, id int64, action string) (Departure, 
 		}
 
 		out.Party, err = scanParty(tx.QueryRow(ctx, `UPDATE parties SET status=$1,closed_at=clock_timestamp()
-            WHERE id=$2 RETURNING `+fields, status, id))
+            WHERE id=$2 AND room_id=$3 RETURNING `+fields, status, id, s.room))
 		if err != nil || p.TableID == nil {
 			return err
 		}
@@ -41,11 +41,11 @@ func (s *Store) Close(ctx context.Context, id int64, action string) (Departure, 
 		// Skip parties too large for this table without changing their order.
 		next, err := scanParty(tx.QueryRow(ctx, `UPDATE parties
             SET status='seated', table_id=$1, seated_at=clock_timestamp()
-            WHERE id=(
-                SELECT id FROM parties WHERE status='waiting'
+            WHERE room_id=$2 AND id=(
+                SELECT id FROM parties WHERE room_id=$2 AND status='waiting'
                 AND size <= (SELECT seats FROM dining_tables WHERE id=$1)
                 ORDER BY id LIMIT 1
-            ) RETURNING `+fields, *p.TableID))
+            ) RETURNING `+fields, *p.TableID, s.room))
 		if errors.Is(err, ErrMissing) {
 			return nil
 		}

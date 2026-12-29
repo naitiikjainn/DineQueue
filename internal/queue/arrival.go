@@ -32,7 +32,7 @@ func (s *Store) Arrive(ctx context.Context, a Arrival, key string) (Party, bool,
 	created := false
 	err := s.change(ctx, func(tx pgx.Tx) error {
 		if key != "" {
-			prior, err := scanParty(tx.QueryRow(ctx, "SELECT "+fields+" FROM parties WHERE request_key=$1", key))
+			prior, err := scanParty(tx.QueryRow(ctx, "SELECT "+fields+" FROM parties WHERE request_key=$1 AND room_id=$2", key, s.room))
 			if err == nil {
 				if prior.Name != a.Name || prior.Size != a.Size {
 					return ErrKey
@@ -58,18 +58,18 @@ func (s *Store) Arrive(ctx context.Context, a Arrival, key string) (Party, bool,
 		var table *int
 		err := tx.QueryRow(ctx, `SELECT t.id FROM dining_tables t
             WHERE t.seats >= $1 AND NOT EXISTS (
-                SELECT FROM parties WHERE status='seated' AND table_id=t.id
-            ) ORDER BY t.seats, t.id LIMIT 1`, a.Size).Scan(&table)
+                SELECT FROM parties WHERE room_id=$2 AND status='seated' AND table_id=t.id
+            ) ORDER BY t.seats, t.id LIMIT 1`, a.Size, s.room).Scan(&table)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 
 		party, err = scanParty(tx.QueryRow(ctx, `INSERT INTO parties
-            (name,size,request_key,table_id,status,seated_at)
+            (name,size,request_key,table_id,status,seated_at,room_id)
             VALUES ($1,$2,NULLIF($3,''),$4,
                 CASE WHEN $4::integer IS NULL THEN 'waiting' ELSE 'seated' END,
-                CASE WHEN $4::integer IS NOT NULL THEN clock_timestamp() END)
-            RETURNING `+fields, a.Name, a.Size, key, table))
+                CASE WHEN $4::integer IS NOT NULL THEN clock_timestamp() END,$5)
+            RETURNING `+fields, a.Name, a.Size, key, table, s.room))
 		created = err == nil
 		return err
 	})

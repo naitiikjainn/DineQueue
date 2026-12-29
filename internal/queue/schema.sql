@@ -21,14 +21,21 @@ CREATE TABLE IF NOT EXISTS parties (
     arrived_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     seated_at timestamptz,
     closed_at timestamptz,
-    request_key text UNIQUE,
+    request_key text,
     CHECK ((status IN ('seated','completed')) = (table_id IS NOT NULL)),
     CHECK ((table_id IS NULL) = (seated_at IS NULL)),
     CHECK ((status IN ('completed','cancelled')) = (closed_at IS NOT NULL))
 );
 
+-- Keep existing local visits in room 1 during the upgrade.
+ALTER TABLE parties ADD COLUMN IF NOT EXISTS room_id integer NOT NULL DEFAULT 1 REFERENCES rooms(id) ON DELETE CASCADE;
+ALTER TABLE parties DROP CONSTRAINT IF EXISTS parties_request_key_key;
+DROP INDEX IF EXISTS one_active_party_per_table;
+DROP INDEX IF EXISTS waitlist_by_arrival;
+CREATE UNIQUE INDEX IF NOT EXISTS room_request ON parties(room_id,request_key);
+
 -- Completed visits retain their table number for history.
-CREATE UNIQUE INDEX IF NOT EXISTS one_active_party_per_table
-    ON parties (table_id) WHERE status = 'seated';
-CREATE INDEX IF NOT EXISTS waitlist_by_arrival
-    ON parties (id) WHERE status = 'waiting';
+CREATE UNIQUE INDEX IF NOT EXISTS room_occupancy
+    ON parties (room_id,table_id) WHERE status = 'seated';
+CREATE INDEX IF NOT EXISTS room_waitlist
+    ON parties (room_id,id) WHERE status = 'waiting';

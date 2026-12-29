@@ -41,7 +41,7 @@ func (s *Store) Board(ctx context.Context) (Board, error) {
 			return err
 		}
 
-		active, err := tx.Query(ctx, "SELECT "+fields+" FROM parties WHERE status IN ('waiting','seated') ORDER BY id")
+		active, err := tx.Query(ctx, "SELECT "+fields+" FROM parties WHERE room_id=$1 AND status IN ('waiting','seated') ORDER BY id", s.room)
 		if err != nil {
 			return err
 		}
